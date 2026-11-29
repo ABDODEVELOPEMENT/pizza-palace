@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#151515" />
+    <title>PizzaHub — Wood-fired pizza, New York</title>
+    <meta
+      name="description"
+      content="PizzaHub bakes slow-fermented, wood-fired pizza in Manhattan, Brooklyn and Queens. Order for delivery or pickup."
+    />
+    <link rel="canonical" href="https://pizzahub.example/" />
+    <link rel="icon" href="/brand/favicon-64.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+
+    <!-- Open Graph / social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PizzaHub" />
+    <meta property="og:title" content="PizzaHub — Wood-fired pizza, New York" />
+    <meta
+      property="og:description"
+      content="Slow-fermented dough, San Marzano tomatoes, a roaring wood fire. Order for delivery or pickup."
+    />
+    <meta property="og:image" content="/images/new/pizza-hero-1600.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="preload" as="image" href="/images/new/pizza-hero-1600.webp" imagesrcset="/images/new/pizza-hero-800.webp 800w, /images/new/pizza-hero-1600.webp 1600w" imagesizes="100vw" fetchpriority="high" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Restaurant",
+        "name": "PizzaHub",
+        "servesCuisine": ["Pizza", "Italian"],
+        "priceRange": "$$",
+        "telephone": "+212625218443",
+        "email": "support@streamb4.com",
+        "image": "/images/new/pizza-hero-1600.webp",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "123 Pizza Street",
+          "addressLocality": "New York",
+          "addressRegion": "NY",
+          "postalCode": "10001",
+          "addressCountry": "US"
+        },
+        "openingHoursSpecification": [
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday"], "opens": "11:00", "closes": "23:00" },
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday", "Saturday"], "opens": "11:00", "closes": "00:00" },
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": "Sunday", "opens": "11:00", "closes": "22:00" }
+        ],
+        "hasMenu": "/menu",
+        "acceptsReservations": false
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>PizzaHub needs JavaScript to show the menu and take orders. Call 06 25 21 84 43 to order.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

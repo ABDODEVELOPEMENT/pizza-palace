@@ -1,0 +1,177 @@
+{
+  "pizza-chef-cheese": {
+    "source": "Chef italien préparant une pizza artisanale.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-chef-oven": {
+    "source": "Chef pizzaïolo devant le four à bois.png",
+    "width": 1671,
+    "height": 941
+  },
+  "pizza-chef-basil": {
+    "source": "Chef préparant une pizza artisanale 天天中彩票被.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-online-order": {
+    "source": "Commander une pizza en ligne.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-feast": {
+    "source": "Festin de pizzas artisanales.png",
+    "width": 1672,
+    "height": 941
+  },
+  "restaurant-feast": {
+    "source": "Festin italien chaleureux au restaurant.png",
+    "width": 1670,
+    "height": 941
+  },
+  "fresh-ingredients": {
+    "source": "Ingrédients de pizza artisanale devant un four à bois.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-delivery-door": {
+    "source": "Livraison de pizza chaleureuse à domicile.png",
+    "width": 1671,
+    "height": 941
+  },
+  "pizza-delivery-express": {
+    "source": "Livraison de pizza express et savoureuse.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-chef-portrait": {
+    "source": "Maître pizzaiolo dans une pizzeria chaleureuse.png",
+    "width": 1671,
+    "height": 941
+  },
+  "pizza-hero": {
+    "source": "Pizza artisanale au feu de bois.png",
+    "width": 1670,
+    "height": 941
+  },
+  "pizza-slicing": {
+    "source": "Pizza artisanale au four à bois-1.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-chicken-vegetables": {
+    "source": "Pizza artisanale au poulet et légumes grillés.png",
+    "width": 1671,
+    "height": 941
+  },
+  "pizza-cheese-pull": {
+    "source": "Pizza fondante au four à bois.png",
+    "width": 1672,
+    "height": 941
+  },
+  "pizza-pepperoni": {
+    "source": "Pizza pepperoni au four à bois.png",
+    "width": 1672,
+    "height": 941
+  },
+  "restaurant-interior": {
+    "source": "Pizza servie dans une ambiance chaleureuse-2.png",
+    "width": 1536,
+    "height": 1024
+  },
+  "pizza-takeaway": {
+    "source": "Retrait de pizza au comptoir.png",
+    "width": 1672,
+    "height": 941
+  },
+  "veggie-delight": {
+    "source": "template images/Pizza végétarienne au feu de bois.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "hawaiian": {
+    "source": "template images/Pizza hawaïenne au feu de bois.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "meat-lovers": {
+    "source": "template images/Pizza gourmande au four à bois.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "four-cheese": {
+    "source": "template images/Pizza quattro formaggi au four à bois.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "garlic-bread": {
+    "source": "template images/Pain à l’ail doré et sauce marinara.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "garlic-knots": {
+    "source": "template images/Nœuds à l’ail dorés au four.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "dipping-sauces": {
+    "source": "template images/Sauces et croûton de pizza doré.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "lunch-slice-deal": {
+    "source": "template images/Pizza pepperoni et pain à l’ail rustiques.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "service-delivery": {
+    "source": "template images/Livreur à scooter devant une pizzeria lumineuse.png",
+    "width": 1122,
+    "height": 1402
+  },
+  "service-takeaway": {
+    "source": "template images/Remise de pizza chaleureuse.png",
+    "width": 1199,
+    "height": 1312
+  },
+  "service-online": {
+    "source": "template images/Commande de pizza dans une pizzeria chaleureuse.png",
+    "width": 1536,
+    "height": 1024
+  },
+  "store-manhattan": {
+    "source": "template images/Pizzeria new-yorkaise sous la pluie.png",
+    "width": 1536,
+    "height": 1024
+  },
+  "store-brooklyn": {
+    "source": "template images/Pizzeria chaleureuse au crépuscule à Brooklyn.png",
+    "width": 1536,
+    "height": 1024
+  },
+  "store-queens": {
+    "source": "template images/Pizzeria chaleureuse sous les lumières du soir.png",
+    "width": 1536,
+    "height": 1024
+  },
+  "avatar-james": {
+    "source": "template images/Portrait chaleureux dans une pizzeria animée.png",
+    "width": 256,
+    "height": 256
+  },
+  "avatar-sarah": {
+    "source": "template images/Portrait chaleureux dans une pizzeria gezellige.png",
+    "width": 256,
+    "height": 256
+  },
+  "avatar-david": {
+    "source": "template images/Portrait chaleureux au restaurant pizzeria.png",
+    "width": 256,
+    "height": 256
+  },
+  "avatar-olivia": {
+    "source": "template images/Portrait chaleureux au café italien.png",
+    "width": 256,
+    "height": 256
+  }
+}

@@ -1,0 +1,330 @@
+/* ==========================================================================
+   Design tokens — PizzaHub
+   Charcoal + cream editorial palette, tomato as the single action colour,
+   olive as a quiet secondary. Sharp geometry, generous whitespace.
+   ========================================================================== */
+:root {
+  /* Colour */
+  --ink: #151515;
+  --ink-2: #1f1d1b;
+  --ink-3: #2b2825;
+  --cream: #f7f2e9;
+  --cream-2: #efe7d9;
+  --paper: #fbf8f2;
+  --tomato: #c83d2d;
+  --tomato-ink: #a93223;
+  --olive: #68704d;
+  --olive-soft: #e4e4d4;
+  --stone: #a7a096;
+  --stone-ink: #6f695f;
+  --success: #4f6b3a;
+  --danger: #b3261e;
+
+  --line: rgba(21, 21, 21, 0.12);
+  --line-strong: rgba(21, 21, 21, 0.24);
+  --line-on-ink: rgba(247, 242, 233, 0.14);
+
+  /* Type */
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
+  --fs-2xl: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  --fs-3xl: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+  --fs-hero: clamp(3rem, 1.6rem + 6vw, 7.25rem);
+
+  /* Spacing scale (4px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+  --s-10: 140px;
+  --section: clamp(72px, 10vw, 140px);
+
+  /* Shape & depth */
+  --radius: 2px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(21, 21, 21, 0.06);
+  --shadow: 0 18px 40px -24px rgba(21, 21, 21, 0.45);
+  --shadow-lg: 0 40px 80px -40px rgba(21, 21, 21, 0.55);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur: 320ms;
+  --dur-slow: 900ms;
+
+  /* Layout */
+  --container: 1320px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --header-h: 72px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 144;
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--tomato);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--tomato);
+  color: var(--cream);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  padding-block: var(--section);
+}
+
+.on-ink {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.on-cream {
+  background: var(--cream);
+}
+
+.on-olive {
+  background: var(--olive);
+  color: var(--cream);
+}
+
+/* Typography helpers ------------------------------------------------------ */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.display {
+  font-size: var(--fs-3xl);
+}
+
+.display em,
+.hero__title em {
+  font-style: italic;
+  color: var(--tomato);
+}
+
+.on-ink .display em,
+.on-olive .display em {
+  color: inherit;
+}
+
+.lede {
+  font-size: var(--fs-lg);
+  line-height: 1.55;
+  color: var(--stone-ink);
+  max-width: 52ch;
+}
+
+.on-ink .lede,
+.on-olive .lede {
+  color: rgba(247, 242, 233, 0.72);
+}
+
+.muted {
+  color: var(--stone-ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 300;
+  padding: 12px 18px;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Motion ------------------------------------------------------------------ */
+.page {
+  animation: pageIn 520ms var(--ease-out);
+}
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Image reveal: a cream curtain lifts off the photo */
+.img-reveal {
+  position: relative;
+  overflow: hidden;
+}
+
+.img-reveal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cream-2);
+  transform-origin: top;
+  transition: transform 1.1s var(--ease-out);
+}
+
+.is-visible .img-reveal::after,
+.img-reveal.is-visible::after {
+  transform: scaleY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .img-reveal::after {
+    display: none;
+  }
+}
