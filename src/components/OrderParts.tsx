@@ -3,7 +3,9 @@ import { AlertCircle, Tag } from 'lucide-react';
 import type { CartLine } from '@/types';
 import { useToast } from '@/context/ToastContext';
 import { useCart } from '@/context/CartContext';
-import { FREE_DELIVERY_THRESHOLD, PROMOS, validatePromo } from '@/lib/cart';
+import { validatePromo } from '@/lib/cart';
+import { checkPromo, OrderError } from '@/lib/orderService';
+import { useSettings } from '@/context/SettingsContext';
 import { formatPrice } from '@/lib/format';
 import { Stepper } from './ui';
 import { productFocus } from './Photo';
@@ -49,7 +51,8 @@ export function OrderLines({ lines, readOnly }: { lines: CartLine[]; readOnly?: 
 
 /** Price breakdown. Every number shown here comes from computeTotals(). */
 export function OrderTotals({ showDelivery = true }: { showDelivery?: boolean }) {
-  const { totals, fulfilment, promo } = useCart();
+  const { totals, fulfilment, promo, zone } = useCart();
+  const estimate = fulfilment === 'delivery' && !zone && totals.deliveryFee > 0;
   return (
     <dl className="totals">
       <div>
@@ -66,14 +69,10 @@ export function OrderTotals({ showDelivery = true }: { showDelivery?: boolean })
       )}
       {showDelivery && (
         <div>
-          <dt>{fulfilment === 'delivery' ? 'Delivery' : 'Pickup'}</dt>
-          <dd>{totals.deliveryFee ? formatPrice(totals.deliveryFee) : 'Free'}</dd>
+          <dt>{fulfilment === 'delivery' ? (zone ? `Delivery · ${zone.name}` : 'Delivery') : 'Pickup'}</dt>
+          <dd>{totals.deliveryFee ? `${estimate ? 'from ' : ''}${formatPrice(totals.deliveryFee)}` : 'Free'}</dd>
         </div>
       )}
-      <div>
-        <dt>Tax</dt>
-        <dd>{formatPrice(totals.tax)}</dd>
-      </div>
       <div className="is-total">
         <dt>Total</dt>
         <dd>{formatPrice(totals.total)}</dd>
@@ -84,7 +83,8 @@ export function OrderTotals({ showDelivery = true }: { showDelivery?: boolean })
 
 export function FreeDeliveryMeter() {
   const { totals, fulfilment } = useCart();
-  if (fulfilment !== 'delivery' || totals.count === 0) return null;
+  const { delivery } = useSettings();
+  if (fulfilment !== 'delivery' || totals.count === 0 || !totals.hasFreeDelivery) return null;
   return (
     <div className="meter">
       <span>
@@ -93,7 +93,7 @@ export function FreeDeliveryMeter() {
             Add <strong>{formatPrice(totals.awayFromFree)}</strong> more for free delivery
           </>
         ) : (
-          <>You&apos;ve unlocked free delivery (orders over {formatPrice(FREE_DELIVERY_THRESHOLD)})</>
+          <>You&apos;ve unlocked free delivery (orders over {formatPrice(delivery.freeThreshold ?? 0)})</>
         )}
       </span>
       <div
@@ -115,15 +115,25 @@ export function PromoField() {
   const { notify } = useToast();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   // Not a <form>: this field also lives inside the checkout form, and forms cannot nest.
-  const apply = () => {
-    const res = validatePromo(code, cart.totals.subtotal);
-    if (!res.ok) return setError(res.reason);
-    cart.applyPromo(code);
-    notify(`Promo applied — ${PROMOS[code.trim().toUpperCase()]!.label}`);
-    setCode('');
-    setError('');
+  const apply = async () => {
+    setBusy(true);
+    try {
+      const rule = await checkPromo(code.trim());
+      if (!rule) return setError('This promo code is not valid');
+      const res = validatePromo(rule.code, cart.totals.subtotal, { deliveryFee: 0, freeDeliveryThreshold: null, minOrder: 0, promos: [rule] });
+      if (!res.ok) return setError(res.reason);
+      cart.applyPromo(rule.code, rule);
+      notify(`Promo applied — ${rule.label}`);
+      setCode('');
+      setError('');
+    } catch (e) {
+      setError(e instanceof OrderError ? e.message : 'We could not check this code. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (cart.promo) {
@@ -160,12 +170,12 @@ export function PromoField() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (code.trim()) apply();
+              if (code.trim() && !busy) void apply();
             }
           }}
         />
-        <button type="button" className="btn btn--dark" disabled={!code.trim()} onClick={apply}>
-          Apply
+        <button type="button" className="btn btn--dark" disabled={!code.trim() || busy} onClick={() => void apply()}>
+          {busy ? 'Checking…' : 'Apply'}
         </button>
       </div>
       {error ? (
@@ -174,7 +184,7 @@ export function PromoField() {
         </span>
       ) : (
         <span id="promo-hint" className="hint">
-          Try WELCOME10 for 10% off.
+          Have a code? Enter it here.
         </span>
       )}
     </div>
@@ -183,15 +193,23 @@ export function PromoField() {
 
 export function FulfilmentToggle() {
   const { fulfilment, setFulfilment } = useCart();
+  const { delivery } = useSettings();
+  const deliveryOff = !delivery.enabled || delivery.zones.length === 0;
   return (
     <fieldset className="seg" aria-label="Delivery or pickup">
       <legend className="sr-only">Delivery or pickup</legend>
       {(['delivery', 'pickup'] as const).map((f) => (
         <label key={f} className="seg__opt">
-          <input type="radio" name="fulfilment" checked={fulfilment === f} onChange={() => setFulfilment(f)} />
+          <input
+            type="radio"
+            name="fulfilment"
+            checked={fulfilment === f}
+            disabled={f === 'delivery' && deliveryOff}
+            onChange={() => setFulfilment(f)}
+          />
           <span>
             <strong>{f === 'delivery' ? 'Delivery' : 'Pickup'}</strong>
-            <small>{f === 'delivery' ? '~35 min' : '~20 min'}</small>
+            <small>{f === 'delivery' ? (deliveryOff ? 'Unavailable' : `~${delivery.etaMinutes} min`) : '~20 min'}</small>
           </span>
         </label>
       ))}

@@ -1,5 +1,7 @@
 import type { Fulfilment, OrderStatus } from '@/types';
 import type { OrderPayload } from './checkout';
+import { findPromo, type PromoRule } from './cart';
+import { DEFAULT_SETTINGS, rulesFor } from './settings';
 
 /**
  * Order submission.
@@ -26,6 +28,9 @@ export class OrderError extends Error {}
 const API_URL = (import.meta.env.VITE_ORDER_API_URL as string | undefined)?.trim();
 
 export const orderMode: OrderMode = API_URL ? 'live' : 'demo';
+
+/** Base of the restaurant API (e.g. /api), derived from the orders URL. Undefined in demo mode. */
+export const API_BASE = API_URL?.replace(/\/orders$/, '');
 
 export async function submitOrder(payload: OrderPayload, signal?: AbortSignal): Promise<OrderResult> {
   const eta = payload.fulfilment === 'delivery' ? 35 : 20;
@@ -66,6 +71,23 @@ export async function submitOrder(payload: OrderPayload, signal?: AbortSignal): 
   if (!body.id) throw new OrderError('The order was not confirmed by the restaurant. Please call us to check.');
 
   return { id: body.id, mode: 'live', etaMinutes: body.etaMinutes ?? eta, placedAt: new Date().toISOString(), payload, serverTotal: body.total };
+}
+
+/**
+ * Asks the restaurant whether a promo code exists and is active. Returns its terms, or null.
+ * The minimum-order condition is checked by the caller against the current cart.
+ */
+export async function checkPromo(code: string): Promise<PromoRule | null> {
+  if (!API_BASE) return findPromo(code, rulesFor(DEFAULT_SETTINGS)) ?? null;
+  const res = await fetch(`${API_BASE}/promo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  }).catch(() => null);
+  if (!res) throw new OrderError('We could not check this code. Check your connection and try again.');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new OrderError('We could not check this code right now. Please try again.');
+  return (await res.json()) as PromoRule;
 }
 
 const LAST_ORDER_KEY = 'pizza-palace:last-order';

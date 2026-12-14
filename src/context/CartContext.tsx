@@ -1,12 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import type { CartLine, Fulfilment } from '@/types';
-import { cartReducer, computeTotals, INITIAL_CART, type CartState } from '@/lib/cart';
+import { cartReducer, computeTotals, INITIAL_CART, type CartState, type PromoRule } from '@/lib/cart';
+import { rulesFor, type DeliveryZone } from '@/lib/settings';
+import { useSettings } from './SettingsContext';
 import { useToast } from './ToastContext';
 
 const KEY = 'pizza-palace:cart';
 
 interface CartContextValue extends CartState {
   totals: ReturnType<typeof computeTotals>;
+  /** The chosen delivery neighbourhood, if it is still offered. */
+  zone: DeliveryZone | undefined;
+  /** Minimum order for delivery in the chosen zone (centimes, 0 = none). */
+  minOrder: number;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -15,9 +21,10 @@ interface CartContextValue extends CartState {
   setQty: (key: string, quantity: number) => void;
   remove: (key: string) => void;
   clear: () => void;
-  applyPromo: (code: string) => void;
+  applyPromo: (code: string, rule: PromoRule) => void;
   removePromo: () => void;
   setFulfilment: (value: Fulfilment) => void;
+  setZone: (zoneId: string | null) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -35,6 +42,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, undefined, load);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const { notify } = useToast();
+  const settings = useSettings();
 
   useEffect(() => {
     try {
@@ -53,10 +61,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [notify],
   );
 
+  const zone = settings.zone(state.zoneId);
+  // Before a neighbourhood is chosen, show the cheapest fee ("from …"); checkout asks for the zone.
+  const rules = useMemo(
+    () => rulesFor(settings, zone ?? { fee: settings.minDeliveryFee, minOrder: 0 }, state.promoRule ?? null),
+    [settings, zone, state.promoRule],
+  );
+
   const value = useMemo<CartContextValue>(
     () => ({
       ...state,
-      totals: computeTotals(state),
+      totals: computeTotals(state, rules),
+      zone,
+      minOrder: rules.minOrder,
       isDrawerOpen,
       openDrawer: () => setDrawerOpen(true),
       closeDrawer: () => setDrawerOpen(false),
@@ -64,11 +81,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQty: (key, quantity) => dispatch({ type: 'setQty', key, quantity }),
       remove: (key) => dispatch({ type: 'remove', key }),
       clear: () => dispatch({ type: 'clear' }),
-      applyPromo: (code) => dispatch({ type: 'applyPromo', code }),
+      applyPromo: (code, rule) => dispatch({ type: 'applyPromo', code, rule }),
       removePromo: () => dispatch({ type: 'removePromo' }),
       setFulfilment: (value) => dispatch({ type: 'setFulfilment', value }),
+      setZone: (zoneId) => dispatch({ type: 'setZone', zoneId }),
     }),
-    [state, isDrawerOpen, add],
+    [state, rules, zone, isDrawerOpen, add],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

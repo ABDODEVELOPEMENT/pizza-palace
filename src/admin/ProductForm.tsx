@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'rea
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import type { CategoryId, ProductTag } from '@/types';
-import { CATEGORIES } from '@/data/menu';
+import { CATEGORIES, SIZES } from '@/data/menu';
 import { cn, formatPrice } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
 import { api, ApiError, uploadImage, useApi, type AdminProduct } from './api';
@@ -53,9 +53,9 @@ const toForm = (p: AdminProduct): FormState => ({
   image: p.image,
 });
 
-/** Parses "12.99", "12,99" or "$12.99" into cents. */
+/** Parses "75", "75.50", "75,50" or "75 DH" into centimes. */
 const toCents = (v: string) => {
-  const n = Number(v.replace(/[$\s]/g, '').replace(',', '.'));
+  const n = Number(v.replace(/dh|mad|\s/gi, '').replace(',', '.'));
   return Number.isFinite(n) ? Math.round(n * 100) : NaN;
 };
 
@@ -110,7 +110,7 @@ export default function ProductForm() {
     const cents = toCents(form.price);
     const local: typeof errors = {};
     if (form.name.trim().length < 2) local.name = 'Give the item a name.';
-    if (!Number.isFinite(cents) || cents < 100 || cents > 20000) local.price = 'Enter a price between $1.00 and $200.00.';
+    if (!Number.isFinite(cents) || cents < 100 || cents > 100000) local.price = 'Enter a price between 1 DH and 1,000 DH.';
     if (form.description.trim().length < 10) local.description = 'Add a short description (at least 10 characters).';
     if (!form.image) local.image = 'Add a photo.';
     setErrors(local);
@@ -234,7 +234,7 @@ export default function ProductForm() {
             </div>
             <div className="field">
               <label className="label" htmlFor="pf-price">
-                Price <small>{form.category === 'pizzas' ? 'medium size, in $' : 'in $'}</small>
+                Price <small>{form.category === 'pizzas' ? 'medium size, in DH' : 'in DH'}</small>
               </label>
               <input
                 id="pf-price"
@@ -243,7 +243,7 @@ export default function ProductForm() {
                 value={form.price}
                 onChange={(e) => set('price', e.target.value)}
                 aria-invalid={!!errors.price}
-                placeholder="14.99"
+                placeholder="75"
               />
               {err('price')}
             </div>
@@ -317,7 +317,7 @@ export default function ProductForm() {
                 <input type="checkbox" checked={form.customizable} onChange={(e) => set('customizable', e.target.checked)} />
                 <span>
                   Guests choose size, crust and extra toppings
-                  <small className="a-sub">Small {cents ? formatPrice(cents - 400) : '—'} · Large {cents ? formatPrice(cents + 400) : '—'}</small>
+                  <small className="a-sub">Small {cents ? formatPrice(cents + SIZES[0]!.delta) : '—'} · Large {cents ? formatPrice(cents + SIZES[2]!.delta) : '—'}</small>
                 </span>
               </label>
             )}
@@ -373,7 +373,7 @@ export default function ProductForm() {
               {form.badge && <span className="tag tag--tomato">{form.badge}</span>}
               <strong>{form.name || 'Item name'}</strong>
               <span className="muted">{form.description || 'Description'}</span>
-              <span className="price num">{Number.isFinite(cents) && cents > 0 ? formatPrice(cents) : '$0.00'}</span>
+              <span className="price num">{Number.isFinite(cents) && cents > 0 ? formatPrice(cents) : '0 DH'}</span>
             </div>
           </div>
 

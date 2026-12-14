@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Pizza, ReceiptText, Users, X } from 'lucide-react';
+import { ExternalLink, LayoutDashboard, LogOut, Menu as MenuIcon, Pizza, ReceiptText, Settings, Users, X } from 'lucide-react';
 import { BrandLogo } from '@/components/ui';
 import { useToast } from '@/context/ToastContext';
 import { cn } from '@/lib/format';
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/admin/orders', label: 'Orders', icon: ReceiptText, end: false },
   { to: '/admin/customers', label: 'Customers', icon: Users, end: false },
   { to: '/admin/products', label: 'Menu', icon: Pizza, end: false },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
 export default function AdminLayout() {

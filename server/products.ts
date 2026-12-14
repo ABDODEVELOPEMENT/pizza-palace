@@ -41,7 +41,7 @@ export function buildProduct(body: Record<string, unknown>, existing?: Product):
   if (!CATEGORIES.some((c) => c.id === category)) errors.category = 'Choose a category.';
 
   const price = Number(body.price);
-  if (!Number.isInteger(price) || price < 100 || price > 20000) errors.price = 'Price must be between $1.00 and $200.00.';
+  if (!Number.isInteger(price) || price < 100 || price > 100000) errors.price = 'Price must be between 1 DH and 1,000 DH.';
 
   const image = str(body.image, 300);
   if (!/^\/(uploads|images)\/[\w./-]+\.(webp|jpe?g|png)$/i.test(image)) errors.image = 'Add a photo.';

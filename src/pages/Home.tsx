@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Clock, MapPin, Phone } from 'lucide-react';
 import { useMenu } from '@/context/MenuContext';
-import { BRAND, CONCEPT_NOTE, directionsUrl, INGREDIENT_NOTES, LOCATIONS, REVIEWS } from '@/data/site';
+import { CONCEPT_NOTE, INGREDIENT_NOTES, REVIEWS } from '@/data/site';
+import { useSettings } from '@/context/SettingsContext';
+import { directionsUrl, hoursSummary, telHref } from '@/lib/settings';
 import type { MediaKey } from '@/data/media';
 import { buildCartLine } from '@/lib/cart';
 import { useCart } from '@/context/CartContext';
@@ -24,7 +26,7 @@ const SERVICES: { key: string; title: string; text: string; photo: MediaKey; to:
   {
     key: 'delivery',
     title: 'Fast delivery',
-    text: 'Hot to your door in about 35 minutes from the kitchen nearest you. Free over $25.',
+    text: 'Hot to your door in about 35 minutes from the kitchen nearest you.',
     photo: 'service-delivery',
     to: '/menu',
     cta: 'Order for delivery',
@@ -96,7 +98,8 @@ export default function Home() {
   ].slice(0, 4);
   const BEST_SELLERS = menu.products.filter((p) => p.badge === 'Popular').slice(0, 3);
   useSeo('', 'Slow-fermented, wood-fired pizza in Manhattan, Brooklyn and Queens. Order for delivery, takeaway or dine in.');
-  const main = LOCATIONS[0]!;
+  const { branches, hours, contact, delivery } = useSettings();
+  const main = branches[0];
 
   return (
     <>
@@ -130,11 +133,11 @@ export default function Home() {
               </div>
               <div>
                 <dt>Delivery</dt>
-                <dd>~35 minutes</dd>
+                <dd>{delivery.enabled ? `~${delivery.etaMinutes} minutes` : 'Pickup only'}</dd>
               </div>
               <div>
                 <dt>Kitchens</dt>
-                <dd>{LOCATIONS.length} in NYC</dd>
+                <dd>{branches.length}</dd>
               </div>
             </dl>
           </div>
@@ -352,15 +355,15 @@ export default function Home() {
             <li>
               <MapPin size={18} aria-hidden />
               <span>
-                {main.street}
+                {main?.street}
                 <br />
-                {main.city}
+                {main?.city}
               </span>
             </li>
             <li>
               <Clock size={18} aria-hidden />
               <span>
-                {BRAND.hours.map((h) => (
+                {hoursSummary(hours).map((h) => (
                   <span key={h.days} className="visit__hour">
                     <b>{h.days}</b> {h.time}
                   </span>
@@ -369,15 +372,15 @@ export default function Home() {
             </li>
             <li>
               <Phone size={18} aria-hidden />
-              <a href={BRAND.phoneHref}>{BRAND.phone}</a>
+              <a href={telHref(contact.phone)}>{contact.phone}</a>
             </li>
           </ul>
           <div className="hero__actions">
-            <a href={directionsUrl(main)} target="_blank" rel="noreferrer" className="btn btn--dark">
+            <a href={main ? directionsUrl(main) : '/locations'} target="_blank" rel="noreferrer" className="btn btn--dark">
               Get directions <ArrowRight size={16} className="arrow" />
             </a>
             <Link to="/locations" className="btn btn--ghost">
-              All {LOCATIONS.length} locations
+              {branches.length > 1 ? `All ${branches.length} locations` : 'Map & hours'}
             </Link>
           </div>
         </div>

@@ -1,20 +1,29 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu as MenuIcon, ShoppingBag, X } from 'lucide-react';
-import { BRAND, NAV } from '@/data/site';
-import { FREE_DELIVERY_THRESHOLD } from '@/lib/cart';
+import { NAV } from '@/data/site';
+import { formatPrice } from '@/lib/format';
+import { telHref } from '@/lib/settings';
 import { useCart } from '@/context/CartContext';
+import { useSettings } from '@/context/SettingsContext';
 import { useEscape, useScrollLock } from '@/hooks';
 import { cn } from '@/lib/format';
 import { Logo } from '../ui';
 
 export function Announcement() {
+  const { delivery, status, contact } = useSettings();
   return (
     <div className="announce">
       <div className="container announce__inner">
-        <span>Free delivery on orders over ${FREE_DELIVERY_THRESHOLD / 100}</span>
         <span>
-          Open daily from 11 AM · <a href={BRAND.phoneHref}>{BRAND.phone}</a>
+          {delivery.enabled && delivery.freeThreshold !== null
+            ? `Free delivery on orders over ${formatPrice(delivery.freeThreshold)}`
+            : delivery.enabled
+              ? `Delivery in about ${delivery.etaMinutes} minutes`
+              : 'Pickup only today'}
+        </span>
+        <span>
+          {status.label} · <a href={telHref(contact.phone)}>{contact.phone}</a>
         </span>
       </div>
     </div>
@@ -23,6 +32,8 @@ export function Announcement() {
 
 export function Header() {
   const { totals, openDrawer } = useCart();
+  const { contact, branches } = useSettings();
+  const main = branches[0];
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -90,10 +101,12 @@ export function Header() {
           Order Now
         </Link>
         <div className="menu-sheet__foot">
-          <span>
-            {BRAND.address.street}, {BRAND.address.city}
-          </span>
-          <a href={BRAND.phoneHref}>{BRAND.phone}</a>
+          {main && (
+            <span>
+              {main.street}, {main.city}
+            </span>
+          )}
+          <a href={telHref(contact.phone)}>{contact.phone}</a>
         </div>
       </div>
     </>

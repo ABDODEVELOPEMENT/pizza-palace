@@ -3,9 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "tsx watch --clear-screen=false --ignore ./src --ignore ./server/data --ignore \"./*.timestamp-*\" --ignore ./vite.config.ts server/index.ts",
     "build": "tsc -b && vite build",
+    "build:demo": "tsc -b && vite build --mode demo",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",

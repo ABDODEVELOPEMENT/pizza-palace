@@ -11,6 +11,8 @@ export default function Overview() {
   const navigate = useNavigate();
   const stats = useApi<Stats>('/admin/stats', 15_000);
   const queue = useApi<{ orders: OrderRow[] }>('/admin/orders?status=active', 15_000);
+  const setup = useApi<{ saved: Record<string, string> }>('/admin/settings');
+  const unsaved = setup.data ? ['contact', 'hours', 'delivery', 'branches', 'promos'].filter((k) => !setup.data!.saved[k]).length : 0;
 
   if (stats.error && !stats.data) return <LoadError message={stats.error} onRetry={() => stats.reload()} />;
   const s = stats.data;
@@ -32,6 +34,16 @@ export default function Overview() {
           All orders <ArrowRight size={14} />
         </Link>
       </div>
+
+      {unsaved > 0 && (
+        <Link to="/admin/settings" className="a-card sform__setup sform__setup--link">
+          <strong>Finish setting up your restaurant</strong>
+          <span>
+            {unsaved} settings {unsaved === 1 ? 'section still shows' : 'sections still show'} the template&apos;s example values
+            (address, hours, delivery zones…). Review them <ArrowRight size={13} aria-hidden />
+          </span>
+        </Link>
+      )}
 
       <section className="kpis" aria-label="Today">
         {s ? (

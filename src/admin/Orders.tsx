@@ -31,7 +31,7 @@ const startOf = (daysAgo: number) => {
 
 function toCsv(rows: OrderRow[]) {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Order', 'Placed', 'Status', 'Type', 'Customer', 'Email', 'Phone', 'Items', 'Subtotal', 'Discount', 'Delivery', 'Tax', 'Total'];
+  const head = ['Order', 'Placed', 'Status', 'Type', 'Customer', 'Email', 'Phone', 'Items', 'Subtotal (DH)', 'Discount (DH)', 'Delivery (DH)', 'Total (DH)'];
   const lines = rows.map((o) =>
     [
       o.id,
@@ -45,7 +45,6 @@ function toCsv(rows: OrderRow[]) {
       (o.totals.subtotal / 100).toFixed(2),
       (o.totals.discount / 100).toFixed(2),
       (o.totals.deliveryFee / 100).toFixed(2),
-      (o.totals.tax / 100).toFixed(2),
       (o.totals.total / 100).toFixed(2),
     ]
       .map(esc)

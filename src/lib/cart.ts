@@ -56,7 +56,11 @@ export function buildCartLine(product: Product, quantity = 1, config?: PizzaConf
 export interface CartState {
   lines: CartLine[];
   promo: string | null;
+  /** The promo's terms as confirmed by the restaurant (the server re-checks at checkout). */
+  promoRule?: PromoRule | null;
   fulfilment: Fulfilment;
+  /** Delivery neighbourhood (quartier) chosen by the guest. */
+  zoneId?: string | null;
 }
 
 export type CartAction =
@@ -64,12 +68,13 @@ export type CartAction =
   | { type: 'setQty'; key: string; quantity: number }
   | { type: 'remove'; key: string }
   | { type: 'clear' }
-  | { type: 'applyPromo'; code: string }
+  | { type: 'applyPromo'; code: string; rule?: PromoRule }
   | { type: 'removePromo' }
-  | { type: 'setFulfilment'; value: Fulfilment };
+  | { type: 'setFulfilment'; value: Fulfilment }
+  | { type: 'setZone'; zoneId: string | null };
 
 export const MAX_QTY = 25;
-export const INITIAL_CART: CartState = { lines: [], promo: null, fulfilment: 'delivery' };
+export const INITIAL_CART: CartState = { lines: [], promo: null, promoRule: null, fulfilment: 'delivery', zoneId: null };
 
 export function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -93,13 +98,15 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
     case 'remove':
       return { ...state, lines: state.lines.filter((l) => l.key !== action.key) };
     case 'clear':
-      return { ...state, lines: [], promo: null };
+      return { ...state, lines: [], promo: null, promoRule: null };
     case 'applyPromo':
-      return { ...state, promo: action.code.toUpperCase() };
+      return { ...state, promo: action.code.trim().toUpperCase(), promoRule: action.rule ?? null };
     case 'removePromo':
-      return { ...state, promo: null };
+      return { ...state, promo: null, promoRule: null };
     case 'setFulfilment':
       return { ...state, fulfilment: action.value };
+    case 'setZone':
+      return { ...state, zoneId: action.zoneId };
   }
 }
 
@@ -107,38 +114,71 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
 // Totals
 // ---------------------------------------------------------------------------
 
-export const PROMOS: Record<string, { label: string; percent: number; minSubtotal?: number }> = {
-  WELCOME10: { label: '10% off your order', percent: 10 },
-  PIZZA20: { label: '20% off orders over $40', percent: 20, minSubtotal: 4000 },
-};
-
-export const DELIVERY_FEE = 299;
-export const FREE_DELIVERY_THRESHOLD = 2500;
-export const TAX_RATE = 0.07;
-
-export type PromoResult = { ok: true } | { ok: false; reason: string };
-
-export function validatePromo(code: string, subtotal: number): PromoResult {
-  const promo = PROMOS[code.trim().toUpperCase()];
-  if (!promo) return { ok: false, reason: 'This promo code is not valid' };
-  if (promo.minSubtotal && subtotal < promo.minSubtotal)
-    return { ok: false, reason: `Requires a minimum subtotal of $${promo.minSubtotal / 100}` };
-  return { ok: true };
+export interface PromoRule {
+  code: string;
+  label: string;
+  percent: number;
+  /** Minimum subtotal in centimes. */
+  minSubtotal?: number;
+  active?: boolean;
+  /** ISO date (inclusive) after which the code stops working. */
+  expiresAt?: string;
 }
 
-export function computeTotals(state: CartState) {
+/**
+ * Everything that turns a cart into a total. The defaults apply until the restaurant's own
+ * settings load; the server always prices orders with the saved settings.
+ * Prices are TTC (VAT included), so there is no tax line.
+ */
+export interface PricingRules {
+  deliveryFee: number;
+  /** Orders at or above this (after discount) deliver free. null = never free. */
+  freeDeliveryThreshold: number | null;
+  /** Minimum order for delivery (after discount). 0 = none. */
+  minOrder: number;
+  promos: PromoRule[];
+}
+
+export const DEFAULT_RULES: PricingRules = {
+  deliveryFee: 1500,
+  freeDeliveryThreshold: 15000,
+  minOrder: 0,
+  promos: [
+    { code: 'WELCOME10', label: '10% off your order', percent: 10 },
+    { code: 'PIZZA20', label: '20% off orders over 300 DH', percent: 20, minSubtotal: 30000 },
+  ],
+};
+
+export type PromoResult = { ok: true; promo: PromoRule } | { ok: false; reason: string };
+
+export function findPromo(code: string, rules: PricingRules = DEFAULT_RULES, today = new Date()): PromoRule | undefined {
+  const c = code.trim().toUpperCase();
+  const iso = today.toISOString().slice(0, 10);
+  return rules.promos.find((p) => p.code === c && p.active !== false && (!p.expiresAt || p.expiresAt >= iso));
+}
+
+export function validatePromo(code: string, subtotal: number, rules: PricingRules = DEFAULT_RULES): PromoResult {
+  const promo = findPromo(code, rules);
+  if (!promo) return { ok: false, reason: 'This promo code is not valid' };
+  if (promo.minSubtotal && subtotal < promo.minSubtotal)
+    return { ok: false, reason: `Requires a minimum order of ${promo.minSubtotal / 100} DH` };
+  return { ok: true, promo };
+}
+
+export function computeTotals(state: CartState, rules: PricingRules = DEFAULT_RULES) {
   const subtotal = state.lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
   const count = state.lines.reduce((s, l) => s + l.quantity, 0);
-  const promo = state.promo ? PROMOS[state.promo] : undefined;
-  const promoValid = !!promo && validatePromo(state.promo!, subtotal).ok;
-  const discount = promoValid ? Math.round((subtotal * promo!.percent) / 100) : 0;
+  const check = state.promo ? validatePromo(state.promo, subtotal, rules) : null;
+  const promoValid = !!check?.ok;
+  const discount = check?.ok ? Math.round((subtotal * check.promo.percent) / 100) : 0;
   const discounted = subtotal - discount;
 
   const isDelivery = state.fulfilment === 'delivery';
-  const freeDelivery = discounted >= FREE_DELIVERY_THRESHOLD;
-  const deliveryFee = isDelivery && count > 0 && !freeDelivery ? DELIVERY_FEE : 0;
-  const tax = Math.round(discounted * TAX_RATE);
-  const awayFromFree = Math.max(0, FREE_DELIVERY_THRESHOLD - discounted);
+  const threshold = rules.freeDeliveryThreshold;
+  const freeDelivery = threshold !== null && discounted >= threshold;
+  const deliveryFee = isDelivery && count > 0 && !freeDelivery ? rules.deliveryFee : 0;
+  const awayFromFree = threshold === null ? 0 : Math.max(0, threshold - discounted);
+  const belowMinimum = isDelivery && count > 0 && discounted < rules.minOrder ? rules.minOrder - discounted : 0;
 
   return {
     count,
@@ -146,9 +186,13 @@ export function computeTotals(state: CartState) {
     discount,
     promoValid,
     deliveryFee,
-    tax,
-    total: discounted + deliveryFee + tax,
+    /** Always 0: menu prices include VAT. Kept so stored orders keep the same shape. */
+    tax: 0,
+    total: discounted + deliveryFee,
     awayFromFree,
-    freeDeliveryProgress: Math.min(1, discounted / FREE_DELIVERY_THRESHOLD),
+    freeDeliveryProgress: threshold ? Math.min(1, discounted / threshold) : 0,
+    hasFreeDelivery: threshold !== null,
+    /** Centimes still needed to reach the delivery minimum (0 when met). */
+    belowMinimum,
   };
 }

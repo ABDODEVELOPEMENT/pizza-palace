@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Info, Loader2, Lock } from 'lucide-react';
-import { LOCATIONS, BRAND } from '@/data/site';
 import { useCart } from '@/context/CartContext';
+import { useSettings } from '@/context/SettingsContext';
+import { telHref } from '@/lib/settings';
 import {
   buildOrderPayload,
   EMPTY_CHECKOUT,
-  storeForZip,
   validateCheckout,
   type CheckoutErrors,
   type CheckoutForm,
@@ -50,13 +50,23 @@ function Field({
 export default function Checkout() {
   useSeo('Checkout', 'Complete your PizzaHub order.');
   const cart = useCart();
+  const settings = useSettings();
+  const { contact } = settings;
+  const pickupBranches = settings.branches.filter((b) => b.pickup);
+  const firstPickup = pickupBranches[0]?.id ?? '';
   const navigate = useNavigate();
   // Contact details are remembered on this device for faster repeat orders (never the payment).
-  const [saved, setSaved] = useLocalStorage<Pick<CheckoutForm, 'name' | 'email' | 'phone' | 'street' | 'apt' | 'zip'>>(
+  const [saved, setSaved] = useLocalStorage<Pick<CheckoutForm, 'name' | 'email' | 'phone' | 'street' | 'apt' | 'zoneId'>>(
     'pizza-palace:customer',
-    { name: '', email: '', phone: '', street: '', apt: '', zip: '' },
+    { name: '', email: '', phone: '', street: '', apt: '', zoneId: '' },
   );
-  const [form, setForm] = useState<CheckoutForm>({ ...EMPTY_CHECKOUT, ...saved, fulfilment: cart.fulfilment });
+  const [form, setForm] = useState<CheckoutForm>(() => ({
+    ...EMPTY_CHECKOUT,
+    ...saved,
+    zoneId: cart.zoneId ?? saved.zoneId ?? '',
+    storeId: firstPickup,
+    fulfilment: cart.fulfilment,
+  }));
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [status, setStatus] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [submitError, setSubmitError] = useState('');
@@ -75,12 +85,23 @@ export default function Checkout() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // The cart prices delivery for the chosen neighbourhood; keep both in step.
+  const { zoneId: cartZone, setZone } = cart;
+  useEffect(() => {
+    if (form.zoneId !== (cartZone ?? '')) setZone(form.zoneId || null);
+  }, [form.zoneId, cartZone, setZone]);
+
+  // Saved settings may arrive after the first render.
+  useEffect(() => {
+    if (!form.storeId && firstPickup) setForm((f) => ({ ...f, storeId: firstPickup }));
+  }, [form.storeId, firstPickup]);
+
   const set = <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const bind = (key: 'name' | 'email' | 'phone' | 'street' | 'apt' | 'zip') => ({
+  const bind = (key: 'name' | 'email' | 'phone' | 'street' | 'apt') => ({
     id: `co-${key}`,
     value: form[key],
     'aria-invalid': !!errors[key],
@@ -102,11 +123,20 @@ export default function Checkout() {
     );
   }
 
-  const deliveryStore = form.fulfilment === 'delivery' && /^\d{5}$/.test(form.zip) ? storeForZip(form.zip) : undefined;
+  const zone = settings.zone(form.zoneId);
+  const deliveryBranch = zone ? settings.branch(zone.branchId) : undefined;
+  const closed = !settings.status.open;
+  const short = cart.totals.belowMinimum;
+  const blocked = closed || short > 0;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const errs = validateCheckout(form);
+    if (blocked) return;
+    const errs = validateCheckout(form, {
+      deliveryEnabled: settings.delivery.enabled,
+      zones: settings.delivery.zones,
+      branches: settings.branches,
+    });
     setErrors(errs);
     if (Object.keys(errs).length) {
       setStatus('idle');
@@ -125,10 +155,10 @@ export default function Checkout() {
         deliveryFee,
         tax,
         total,
-      });
+      }, zone);
       const result = await submitOrder(payload, abortRef.current.signal);
       saveLastOrder(result);
-      setSaved({ name: form.name, email: form.email, phone: form.phone, street: form.street, apt: form.apt, zip: form.zip });
+      setSaved({ name: form.name, email: form.email, phone: form.phone, street: form.street, apt: form.apt, zoneId: form.zoneId });
       cart.clear();
       navigate(`/order/${result.id}`, { replace: true });
     } catch (err) {
@@ -152,8 +182,8 @@ export default function Checkout() {
               <span>
                 <strong>Demo mode.</strong> Online ordering isn&apos;t connected to a kitchen yet, so placing this order
                 won&apos;t send it anywhere or charge you. To order for real, call{' '}
-                <a href={BRAND.phoneHref} style={{ textDecoration: 'underline' }}>
-                  {BRAND.phone}
+                <a href={telHref(contact.phone)} style={{ textDecoration: 'underline' }}>
+                  {contact.phone}
                 </a>
                 .
               </span>
@@ -213,17 +243,35 @@ export default function Checkout() {
                   <input className="input" autoComplete="address-line2" {...bind('apt')} />
                 </Field>
                 <Field
-                  id="co-zip"
-                  label="ZIP code"
-                  error={errors.zip}
-                  hint={deliveryStore ? `Delivered from ${deliveryStore.name.replace('PizzaHub - ', '')}` : 'We deliver in parts of Manhattan, Brooklyn and Queens.'}
+                  id="co-zoneId"
+                  label="Neighbourhood"
+                  error={errors.zoneId}
+                  hint={
+                    zone
+                      ? `Delivery ${zone.fee ? formatPrice(zone.fee) : 'free'}${zone.minOrder ? ` · minimum order ${formatPrice(zone.minOrder)}` : ''}${deliveryBranch ? ` · from ${deliveryBranch.name.replace('PizzaHub - ', '')}` : ''}`
+                      : "Not listed? We don't deliver there yet — choose pickup."
+                  }
                 >
-                  <input className="input" inputMode="numeric" autoComplete="postal-code" maxLength={5} {...bind('zip')} />
+                  <select
+                    id="co-zoneId"
+                    className="input"
+                    value={form.zoneId}
+                    aria-invalid={!!errors.zoneId}
+                    aria-describedby={errors.zoneId ? 'co-zoneId-error' : undefined}
+                    onChange={(e) => set('zoneId', e.target.value)}
+                  >
+                    <option value="">Choose…</option>
+                    {settings.delivery.zones.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
               </div>
             ) : (
               <div role="radiogroup" aria-labelledby="step-fulfil" className="store-options" id="co-storeId">
-                {LOCATIONS.map((l) => (
+                {pickupBranches.map((l) => (
                   <button
                     key={l.id}
                     type="button"
@@ -286,12 +334,36 @@ export default function Checkout() {
               <AlertCircle size={18} aria-hidden />
               <span>
                 {submitError} Your order has <strong>not</strong> been placed — nothing was charged. You can try again
-                or call <a href={BRAND.phoneHref}>{BRAND.phone}</a>.
+                or call <a href={telHref(contact.phone)}>{contact.phone}</a>.
               </span>
             </div>
           )}
 
-          <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={status === 'submitting'} aria-busy={status === 'submitting'}>
+          {closed && (
+            <div className="notice" role="status">
+              <Info size={18} aria-hidden />
+              <span>
+                <strong>We&apos;re closed right now.</strong> {settings.status.label.replace(/^Closed — o/, 'O')}. Your basket is
+                saved — come back then.
+              </span>
+            </div>
+          )}
+          {!closed && short > 0 && (
+            <div className="notice" role="status">
+              <Info size={18} aria-hidden />
+              <span>
+                Delivery to {zone?.name} needs a minimum order of {formatPrice(cart.minOrder)} — add{' '}
+                <strong>{formatPrice(short)}</strong> more, or choose pickup.
+              </span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn--primary btn--lg btn--block"
+            disabled={status === 'submitting' || blocked}
+            aria-busy={status === 'submitting'}
+          >
             {status === 'submitting' ? (
               <>
                 <Loader2 size={18} className="spin" /> Placing order…

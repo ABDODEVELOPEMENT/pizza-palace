@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { LOCATIONS } from '@/data/site';
+import { useSettings } from '@/context/SettingsContext';
 import { useMenu } from '@/context/MenuContext';
 import { useSeo } from '@/hooks';
 import { Eyebrow, PageHead, Reveal } from '@/components/ui';
@@ -21,6 +21,7 @@ const CHAPTERS: { img: MediaKey; title: string; text: string }[] = [
 ];
 
 export default function About() {
+  const { branches } = useSettings();
   useSeo('Our story', 'How a one-oven family kitchen became three PizzaHub kitchens across New York.');
   const pizzaCount = useMenu().products.filter((p) => p.category === 'pizzas').length;
 
@@ -41,7 +42,7 @@ export default function About() {
             From a small kitchen to <em>the whole city.</em>
           </h2>
           <p className="lede">
-            What began as a family kitchen has grown into {LOCATIONS.length} neighbourhood pizzerias — thanks to the
+            What began as a family kitchen has grown into {branches.length} neighbourhood pizzerias — thanks to the
             people who kept coming back. We still make every dough ball by hand and bake every pizza to order.
           </p>
           <p className="signature">Antonio Russo</p>
@@ -51,7 +52,7 @@ export default function About() {
           <dl className="stats">
             <div>
               <dt>Kitchens</dt>
-              <dd>{LOCATIONS.length}</dd>
+              <dd>{branches.length}</dd>
             </div>
             <div>
               <dt>Pizzas on the menu</dt>

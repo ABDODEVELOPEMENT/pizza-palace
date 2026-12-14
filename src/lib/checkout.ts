@@ -1,5 +1,5 @@
-import type { CartLine, Fulfilment, Location } from '@/types';
-import { LOCATIONS } from '@/data/site';
+import type { CartLine, Fulfilment } from '@/types';
+import type { Branch, DeliveryZone } from './settings';
 
 export type PaymentMethod = 'pay-on-delivery' | 'pay-at-pickup';
 
@@ -10,7 +10,8 @@ export interface CheckoutForm {
   fulfilment: Fulfilment;
   street: string;
   apt: string;
-  zip: string;
+  /** Delivery neighbourhood (quartier). */
+  zoneId: string;
   storeId: string;
   instructions: string;
   payment: PaymentMethod;
@@ -25,31 +26,38 @@ export const EMPTY_CHECKOUT: CheckoutForm = {
   fulfilment: 'delivery',
   street: '',
   apt: '',
-  zip: '',
-  storeId: LOCATIONS[0]!.id,
+  zoneId: '',
+  storeId: '',
   instructions: '',
   payment: 'pay-on-delivery',
 };
 
-/** Returns the store that delivers to a ZIP code, if any. */
-export function storeForZip(zip: string): Location | undefined {
-  return LOCATIONS.find((l) => l.zips.includes(zip.trim()));
+/** Moroccan landline or mobile: 05/06/07 + 8 digits, optionally written with +212 or 00212. */
+export function isMoroccanPhone(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  return /^(0[5-7]\d{8}|212[5-7]\d{8}|00212[5-7]\d{8})$/.test(digits);
 }
 
-export function validateCheckout(f: CheckoutForm): CheckoutErrors {
+/** What the restaurant currently offers — from its saved settings. */
+export interface CheckoutOptions {
+  deliveryEnabled: boolean;
+  zones: Pick<DeliveryZone, 'id' | 'active'>[];
+  branches: Pick<Branch, 'id' | 'pickup'>[];
+}
+
+export function validateCheckout(f: CheckoutForm, o: CheckoutOptions): CheckoutErrors {
   const e: CheckoutErrors = {};
   if (f.name.trim().length < 2) e.name = 'Please enter your full name.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'Please enter a valid email address.';
-  const digits = f.phone.replace(/\D/g, '');
-  if (digits.length < 10 || digits.length > 11) e.phone = 'Please enter a 10-digit phone number.';
+  if (!isMoroccanPhone(f.phone)) e.phone = 'Please enter a valid Moroccan phone number (06 12 34 56 78).';
 
   if (f.fulfilment === 'delivery') {
     if (f.street.trim().length < 4) e.street = 'Please enter your street address.';
-    if (!/^\d{5}$/.test(f.zip.trim())) e.zip = 'Please enter a 5-digit ZIP code.';
-    else if (!storeForZip(f.zip)) e.zip = "We don't deliver to this ZIP yet — choose pickup instead.";
+    if (!o.deliveryEnabled) e.fulfilment = 'Delivery is not available right now — please choose pickup.';
+    else if (!o.zones.some((z) => z.id === f.zoneId && z.active)) e.zoneId = 'Please choose your neighbourhood.';
     if (f.payment !== 'pay-on-delivery') e.payment = 'Choose a payment option for delivery.';
   } else {
-    if (!LOCATIONS.some((l) => l.id === f.storeId)) e.storeId = 'Please choose a pickup location.';
+    if (!o.branches.some((b) => b.id === f.storeId && b.pickup)) e.storeId = 'Please choose a pickup location.';
     if (f.payment !== 'pay-at-pickup') e.payment = 'Choose a payment option for pickup.';
   }
   return e;
@@ -58,7 +66,7 @@ export function validateCheckout(f: CheckoutForm): CheckoutErrors {
 export interface OrderPayload {
   customer: { name: string; email: string; phone: string };
   fulfilment: Fulfilment;
-  address?: { street: string; apt?: string; zip: string };
+  address?: { street: string; apt?: string; zoneId: string };
   storeId: string;
   instructions?: string;
   payment: PaymentMethod;
@@ -73,13 +81,14 @@ export function buildOrderPayload(
   lines: CartLine[],
   promo: string | null,
   totals: OrderPayload['clientTotals'],
+  zone?: Pick<DeliveryZone, 'id' | 'branchId'>,
 ): OrderPayload {
   const delivery = f.fulfilment === 'delivery';
   return {
     customer: { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() },
     fulfilment: f.fulfilment,
-    ...(delivery ? { address: { street: f.street.trim(), apt: f.apt.trim() || undefined, zip: f.zip.trim() } } : {}),
-    storeId: delivery ? (storeForZip(f.zip)?.id ?? f.storeId) : f.storeId,
+    ...(delivery ? { address: { street: f.street.trim(), apt: f.apt.trim() || undefined, zoneId: f.zoneId } } : {}),
+    storeId: delivery ? (zone?.branchId ?? f.storeId) : f.storeId,
     instructions: f.instructions.trim() || undefined,
     payment: f.payment,
     promo,

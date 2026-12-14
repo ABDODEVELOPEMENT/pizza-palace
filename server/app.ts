@@ -6,6 +6,8 @@ import { createAuth, rateLimit } from './auth';
 import { priceOrder } from './pricing';
 import { computeStats } from './stats';
 import { buildProduct, MAX_UPLOAD_BYTES, saveUpload, slugify } from './products';
+import { findPromo } from '@/lib/cart';
+import { checkZoneBranches, openingStatus, rulesFor, SETTINGS_KEYS, validateSettings, type PublicSettings, type Settings, type SettingsKey } from '@/lib/settings';
 
 type Auth = ReturnType<typeof createAuth>;
 
@@ -19,7 +21,22 @@ const publicStatus = (o: NonNullable<ReturnType<Store['getOrder']>>) => ({
   events: o.events,
 });
 
-export function createApp(store: Store, auth: Auth, opts: { uploadDir?: string } = {}) {
+/** What the storefront needs: no promo list (codes are checked one at a time), only active zones. */
+export const publicSettings = (s: Settings, now: Date): PublicSettings => ({
+  contact: s.contact,
+  branches: s.branches,
+  hours: s.hours,
+  status: openingStatus(s.hours, now),
+  delivery: {
+    enabled: s.delivery.enabled,
+    freeThreshold: s.delivery.freeThreshold,
+    etaMinutes: s.delivery.etaMinutes,
+    zones: s.delivery.zones.filter((z) => z.active).map(({ id, name, fee, minOrder, branchId }) => ({ id, name, fee, minOrder, branchId, active: true })),
+  },
+});
+
+export function createApp(store: Store, auth: Auth, opts: { uploadDir?: string; now?: () => Date } = {}) {
+  const clock = opts.now ?? (() => new Date());
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -45,8 +62,19 @@ export function createApp(store: Store, auth: Auth, opts: { uploadDir?: string }
     res.json({ products: store.listProducts().map((p) => ({ ...p, available: !off.has(p.id) })) });
   });
 
+  api.get('/settings', (_req, res) => res.json(publicSettings(store.getSettings(), clock())));
+
+  /** Checks one promo code; the full list is never sent to browsers. */
+  api.post('/promo', rateLimit(30, 60_000), (req, res) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase().slice(0, 24) : '';
+    const promo = code ? findPromo(code, rulesFor(store.getSettings()), clock()) : undefined;
+    if (!promo) return res.status(404).json({ message: "That code isn't valid." });
+    const { label, percent, minSubtotal } = promo;
+    res.json({ code: promo.code, label, percent, ...(minSubtotal ? { minSubtotal } : {}) });
+  });
+
   api.post('/orders', rateLimit(20, 60_000), (req, res) => {
-    const result = priceOrder(req.body ?? {}, store.unavailableProducts(), store.listProducts());
+    const result = priceOrder(req.body ?? {}, store.unavailableProducts(), store.listProducts(), store.getSettings(), clock());
     if (!result.ok) return res.status(422).json({ message: result.errors[0], errors: result.errors });
     const order = store.createOrder(result.order);
     res.status(201).json({ id: order.id, etaMinutes: order.etaMinutes, total: order.totals.total });
@@ -168,6 +196,20 @@ export function createApp(store: Store, auth: Auth, opts: { uploadDir?: string }
       }
     },
   );
+
+  admin.get('/settings', (_req, res) => res.json({ settings: store.getSettings(), saved: store.savedSettings() }));
+
+  admin.put('/settings/:key', (req, res) => {
+    const key = req.params.key as SettingsKey;
+    if (!SETTINGS_KEYS.includes(key)) return res.status(404).json({ message: 'Unknown settings section.' });
+    const result = validateSettings(key, req.body);
+    if (!result.ok) return res.status(422).json({ message: result.errors[0], errors: result.errors });
+    const next = { ...store.getSettings(), [key]: result.value } as Settings;
+    const broken = checkZoneBranches(next.delivery, next.branches);
+    if (broken.length) return res.status(422).json({ message: broken[0], errors: broken });
+    store.saveSetting(key, result.value);
+    res.json({ settings: store.getSettings(), saved: store.savedSettings() });
+  });
 
   api.use('/admin', admin);
   api.use((_req, res) => res.status(404).json({ message: 'Not found.' }));

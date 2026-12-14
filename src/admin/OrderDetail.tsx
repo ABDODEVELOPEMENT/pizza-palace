@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Mail, MapPin, Phone, Printer, Store as StoreIcon } from 'lucide-react';
-import { LOCATIONS } from '@/data/site';
+import { useSettings } from '@/context/SettingsContext';
 import { STATUS_LABEL, statusSteps } from '@/lib/orderStatus';
 import { cn, formatPrice } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
@@ -12,13 +12,16 @@ export default function OrderDetail() {
   const { id = '' } = useParams();
   const { notify } = useToast();
   const { data: o, error, reload, setData } = useApi<OrderRow>(`/admin/orders/${encodeURIComponent(id)}`, 20_000);
+  const settings = useSettings();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (error && !o) return <LoadError message={error} onRetry={() => reload()} />;
   if (!o) return <div className="skeleton" style={{ height: 420 }} />;
 
-  const store = LOCATIONS.find((l) => l.id === o.storeId);
+  const store = settings.branch(o.storeId);
+  // Orders placed before neighbourhoods existed stored a ZIP code instead.
+  const area = o.address ? o.address.zone || (o.address as { zip?: string }).zip || '' : '';
   const reached = new Map(o.events.map((e) => [e.status, e.at]));
   const finished = o.status === 'completed' || o.status === 'cancelled';
 
@@ -125,10 +128,12 @@ export default function OrderDetail() {
               <dt>Delivery</dt>
               <dd className="num">{o.totals.deliveryFee ? formatPrice(o.totals.deliveryFee) : 'Free'}</dd>
             </div>
-            <div>
-              <dt>Tax</dt>
-              <dd className="num">{formatPrice(o.totals.tax)}</dd>
-            </div>
+            {o.totals.tax > 0 && (
+              <div>
+                <dt>Tax</dt>
+                <dd className="num">{formatPrice(o.totals.tax)}</dd>
+              </div>
+            )}
             <div className="is-total">
               <dt>Total · {o.payment === 'pay-on-delivery' ? 'pay on delivery' : 'pay at pickup'}</dt>
               <dd className="num">{formatPrice(o.totals.total)}</dd>
@@ -168,8 +173,12 @@ export default function OrderDetail() {
                   <span>
                     {o.address.street}
                     {o.address.apt ? `, ${o.address.apt}` : ''}
-                    <br />
-                    NY {o.address.zip}
+                    {area && (
+                      <>
+                        <br />
+                        {area}
+                      </>
+                    )}
                   </span>
                 </li>
               )}

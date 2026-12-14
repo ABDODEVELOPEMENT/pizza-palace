@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { BRAND, CONCEPT_NOTE, LOCATIONS, NAV } from '@/data/site';
+import { CONCEPT_NOTE, NAV } from '@/data/site';
 import { useToast } from '@/context/ToastContext';
-import { SOCIALS } from '../SocialIcons';
+import { useSettings } from '@/context/SettingsContext';
+import { hoursSummary, telHref } from '@/lib/settings';
+import { socialLinks } from '../SocialIcons';
 import { Logo } from '../ui';
 
 export function Footer() {
   const { notify } = useToast();
+  const { contact, branches, hours } = useSettings();
+  const socials = socialLinks(contact);
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
 
@@ -38,13 +42,15 @@ export function Footer() {
             <p style={{ color: 'var(--stone)', fontSize: 'var(--fs-sm)', maxWidth: 300 }}>
               Slow-fermented dough, San Marzano tomatoes and a wood-fired oven. Three kitchens across New York.
             </p>
-            <div className="socials">
-              {SOCIALS.map(({ label, href, Icon }) => (
-                <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`${label} (opens in a new tab)`}>
-                  <Icon size={17} />
-                </a>
-              ))}
-            </div>
+            {socials.length > 0 && (
+              <div className="socials">
+                {socials.map(({ label, href, Icon }) => (
+                  <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`${label} (opens in a new tab)`}>
+                    <Icon size={17} />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
@@ -61,16 +67,16 @@ export function Footer() {
           <div>
             <h3>Kitchens</h3>
             <ul className="footer__list">
-              {LOCATIONS.map((l) => (
+              {branches.map((l) => (
                 <li key={l.id}>
                   <Link to={`/locations?store=${l.id}`}>{l.name.replace('PizzaHub - ', '')}</Link>
                 </li>
               ))}
               <li>
-                <a href={BRAND.phoneHref}>{BRAND.phone}</a>
+                <a href={telHref(contact.phone)}>{contact.phone}</a>
               </li>
               <li>
-                <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+                <a href={`mailto:${contact.email}`}>{contact.email}</a>
               </li>
             </ul>
           </div>
@@ -78,7 +84,7 @@ export function Footer() {
           <div>
             <h3>Hours</h3>
             <ul className="footer__list footer__hours">
-              {BRAND.hours.map((h) => (
+              {hoursSummary(hours).map((h) => (
                 <li key={h.days}>
                   <div>
                     <span>{h.days}</span>

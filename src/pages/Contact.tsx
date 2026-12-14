@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, ChevronDown, Info, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BRAND, FAQ, LOCATIONS } from '@/data/site';
+import { FAQ } from '@/data/site';
 import { useSeo } from '@/hooks';
 import { PageHead } from '@/components/ui';
-import { SOCIALS } from '@/components/SocialIcons';
+import { socialLinks } from '@/components/SocialIcons';
+import { useSettings } from '@/context/SettingsContext';
+import { telHref } from '@/lib/settings';
 
 type Field = 'name' | 'email' | 'subject' | 'message';
 const EMPTY: Record<Field, string> = { name: '', email: '', subject: '', message: '' };
@@ -19,6 +21,8 @@ function validate(f: Record<Field, string>) {
 
 export default function Contact() {
   useSeo('Contact', 'Call, email or write to PizzaHub. Answers to common questions about delivery and ordering.');
+  const { contact, branches, status: open } = useSettings();
+  const socials = socialLinks(contact);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -50,7 +54,7 @@ export default function Contact() {
     setStatus('sending');
     const subject = encodeURIComponent(form.subject.trim() || `Message from ${form.name.trim()}`);
     const body = encodeURIComponent(`${form.message.trim()}\n\n— ${form.name.trim()} (${form.email.trim()})`);
-    window.location.href = `mailto:${BRAND.email}?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:${contact.email}?subject=${subject}&body=${body}`;
     window.setTimeout(() => setStatus('sent'), 600);
   };
 
@@ -64,21 +68,21 @@ export default function Contact() {
         <aside className="contact__info">
           <div>
             <h2>Call</h2>
-            <a href={BRAND.phoneHref} className="contact__big num">
-              {BRAND.phone}
+            <a href={telHref(contact.phone)} className="contact__big num">
+              {contact.phone}
             </a>
-            <p className="muted">During opening hours</p>
+            <p className="muted">{open.label}</p>
           </div>
           <div>
             <h2>Email</h2>
-            <a href={`mailto:${BRAND.email}`} className="contact__big">
-              {BRAND.email}
+            <a href={`mailto:${contact.email}`} className="contact__big">
+              {contact.email}
             </a>
           </div>
           <div>
             <h2>Kitchens</h2>
             <ul className="muted" style={{ display: 'grid', gap: 4 }}>
-              {LOCATIONS.map((l) => (
+              {branches.map((l) => (
                 <li key={l.id}>
                   {l.name.replace('PizzaHub - ', '')} — {l.street}
                 </li>
@@ -88,16 +92,18 @@ export default function Contact() {
               Map & directions <ArrowRight size={14} />
             </Link>
           </div>
-          <div>
-            <h2>Follow</h2>
-            <div className="socials on-cream" style={{ background: 'transparent' }}>
-              {SOCIALS.map(({ label, href, Icon }) => (
-                <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`${label} (opens in a new tab)`}>
-                  <Icon size={17} />
-                </a>
-              ))}
+          {socials.length > 0 && (
+            <div>
+              <h2>Follow</h2>
+              <div className="socials on-cream" style={{ background: 'transparent' }}>
+                {socials.map(({ label, href, Icon }) => (
+                  <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`${label} (opens in a new tab)`}>
+                    <Icon size={17} />
+                  </a>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </aside>
 
         <form className="contact__form" onSubmit={submit} noValidate>
@@ -107,7 +113,7 @@ export default function Contact() {
           {status === 'sent' && (
             <div className="notice" role="status">
               <Info size={18} aria-hidden />
-              <span>Your email app should have opened with the message ready to send. If it didn&apos;t, email {BRAND.email}.</span>
+              <span>Your email app should have opened with the message ready to send. If it didn&apos;t, email {contact.email}.</span>
             </div>
           )}
           <div className="form-grid">

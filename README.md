@@ -32,6 +32,7 @@ charcoal and cream, one tomato-red action colour, Fraunces + Inter type, and a c
 | Order detail | Progress steps, next-step button, cancel with confirmation, items with options and kitchen notes, totals, customer contact, history, printable ticket |
 | Customers | Everyone who has ordered: order count, total spent, last order, search |
 | Menu | **Add, edit and remove items** (name, category, price, description, ingredients, labels, badge, pizza options) with photo upload — drag & drop, auto-cropped to 4:5 and converted to WebP. Mark items sold out: the website shows "Sold out" and the API refuses them |
+| Settings | **Contact** (phone, email, WhatsApp, social links), **opening hours** per day (after-midnight closing supported, Morocco time), **delivery zones** by neighbourhood (fee, minimum order, branch, on/off, free-delivery threshold, ETA, delivery on/off), **branches** (address, map position, photo, pickup on/off) and **promo codes** (% off, minimum order, last day, on/off). Sections never saved are flagged on the Overview until the owner confirms them |
 
 Orders move forward one step at a time: Received → Preparing → In the oven → Out for delivery / Ready for pickup → Completed. They can be cancelled at any step before completion. The dashboard refreshes every 15 seconds and the tab title shows how many orders are waiting.
 
@@ -41,7 +42,9 @@ Orders move forward one step at a time: Received → Preparing → In the oven �
 
 `server/` is a small Express + SQLite API that serves the storefront on the same port (Vite runs as middleware in development).
 
-- `POST /api/orders` — **re-prices every order on the server** from product and option ids; client prices and totals are ignored. Checks delivery ZIPs, sold-out items and promo rules.
+- `POST /api/orders` — **re-prices every order on the server** from product and option ids; client prices and totals are ignored. Uses the saved settings: refuses orders outside opening hours, prices delivery by neighbourhood (fee + minimum order), routes it to that zone's branch, and only honours active promo codes. Checks sold-out items.
+- `GET /api/settings` — public contact, branches, hours, open/closed status and active delivery zones (never the promo list). `POST /api/promo` checks one code at a time.
+- `GET /api/admin/settings`, `PUT /api/admin/settings/:section` — validated on the server; a zone must point at an existing branch.
 - `GET /api/orders/:id/status` — public, no personal data; used by the confirmation page.
 - `/api/admin/*` — login, stats, orders, status changes, customers, menu availability (all require the session cookie).
 - The menu lives in the database. On first start it is filled from `src/data/menu.ts`; after that the dashboard owns it, so later edits to that file do not change a running menu.
@@ -80,10 +83,11 @@ npm run dev:web    # front-end only (Vite), runs in demo mode without the API
 npm run lint       # ESLint (typescript-eslint + react-hooks)
 npm test           # Vitest — 24 tests, including API tests on an in-memory database
 npm run build      # type-check + production build
+npm run build:demo # storefront-only build in demo mode (used by Vercel, see vercel.json)
 npm start          # serve the production build + API
 ```
 
-**Deploying:** the dashboard needs the Node server, so deploy to a host that runs Node with a persistent disk (Render, Railway, Fly.io, a VPS). Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET` as environment variables, run `npm run build`, then `npm start`. Serve it over HTTPS: in production the session cookie is `Secure`. A static host like Vercel or Netlify can only serve the storefront in demo mode.
+**Deploying:** the dashboard needs the Node server, so deploy to a host that runs Node with a persistent disk (Render, Railway, Fly.io, a VPS). Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET` as environment variables, run `npm run build`, then `npm start`. Serve it over HTTPS: in production the session cookie is `Secure`. A static host like Vercel or Netlify can only serve the storefront in demo mode: `vercel.json` runs `npm run build:demo` (`.env.demo` leaves the API URL empty), orders are labelled as demos, and `/admin` explains that the dashboard needs the server. `package.json` pins Node 22 so `better-sqlite3` installs from a prebuilt binary.
 
 ## Photography
 

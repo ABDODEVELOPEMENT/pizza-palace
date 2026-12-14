@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { CartLine, Fulfilment, OrderStatus, Product } from '@/types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '@/data/menu';
+import { DEFAULT_SETTINGS, SETTINGS_KEYS, type Settings, type SettingsKey } from '@/lib/settings';
 import type { PricedOrder } from './pricing';
 
 export interface OrderRow {
@@ -22,6 +23,39 @@ export interface OrderRow {
   totals: PricedOrder['totals'];
   etaMinutes: number;
   events: { status: OrderStatus; at: string }[];
+}
+
+/**
+ * Schema/data migrations, tracked with SQLite's user_version. Each step runs once, in order.
+ */
+function runMigrations(db: Database.Database) {
+  const version = db.pragma('user_version', { simple: true }) as number;
+  const steps: Array<() => void> = [
+    // 1 — Morocco: built-in menu repriced from USD cents to dirham centimes. Only rows still at
+    //     their original seed price are changed, so prices edited in the dashboard are kept.
+    () => {
+      const usdToMad: Record<string, [number, number]> = {
+        p1: [1299, 5500], p2: [1799, 7500], p3: [1599, 7000], p4: [1499, 7000], p5: [1399, 6000],
+        p6: [1449, 6500], p7: [1699, 8000], p8: [1499, 7000], s1: [599, 2000], s2: [699, 2500],
+        s3: [399, 1000], x1: [3999, 19900], x2: [2999, 12900], x3: [899, 4500],
+      };
+      const get = db.prepare('SELECT data_json FROM products WHERE id = ?');
+      const set = db.prepare('UPDATE products SET data_json = ?, updated_at = ? WHERE id = ?');
+      const now = new Date().toISOString();
+      for (const [id, [oldPrice, newPrice]] of Object.entries(usdToMad)) {
+        const row = get.get(id) as { data_json: string } | undefined;
+        if (!row) continue;
+        const p = JSON.parse(row.data_json) as Product;
+        if (p.price === oldPrice) set.run(JSON.stringify({ ...p, price: newPrice }), now, id);
+      }
+    },
+  ];
+  for (let v = version; v < steps.length; v++) {
+    db.transaction(() => {
+      steps[v]!();
+      db.pragma(`user_version = ${v + 1}`);
+    })();
+  }
 }
 
 export function openDb(path: string, seedProducts: Product[] = DEFAULT_PRODUCTS) {
@@ -75,6 +109,11 @@ export function openDb(path: string, seedProducts: Product[] = DEFAULT_PRODUCTS)
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS settings (
+      key        TEXT PRIMARY KEY,
+      value_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // First run: the menu table starts as a copy of the built-in menu, then the dashboard owns it.
@@ -83,6 +122,8 @@ export function openDb(path: string, seedProducts: Product[] = DEFAULT_PRODUCTS)
     const ins = db.prepare('INSERT INTO products (id, slug, data_json, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
     db.transaction(() => seedProducts.forEach((p, i) => ins.run(p.id, p.slug, JSON.stringify(p), i * 10, now, now)))();
   }
+
+  runMigrations(db);
 
   type Raw = Record<string, unknown>;
   const toOrder = (r: Raw, events: { status: OrderStatus; at: string }[] = []): OrderRow => ({
@@ -250,6 +291,28 @@ export function openDb(path: string, seedProducts: Product[] = DEFAULT_PRODUCTS)
     deleteProduct(id: string, now = new Date().toISOString()) {
       // Free the slug so a new item can reuse the name later.
       db.prepare("UPDATE products SET deleted = 1, slug = slug || '~' || ?, updated_at = ? WHERE id = ?").run(Date.now(), now, id);
+    },
+
+    // ------------------------------------------------------------ Settings
+    /** Saved settings merged over the defaults, section by section. */
+    getSettings(): Settings {
+      const rows = db.prepare('SELECT key, value_json FROM settings').all() as { key: string; value_json: string }[];
+      const out = structuredClone(DEFAULT_SETTINGS) as unknown as Record<string, unknown>;
+      for (const r of rows) if ((SETTINGS_KEYS as string[]).includes(r.key)) out[r.key] = JSON.parse(r.value_json);
+      return out as unknown as Settings;
+    },
+
+    /** Sections the owner has saved at least once, with when. Unsaved ones still use defaults. */
+    savedSettings(): Partial<Record<SettingsKey, string>> {
+      const rows = db.prepare('SELECT key, updated_at FROM settings').all() as { key: SettingsKey; updated_at: string }[];
+      return Object.fromEntries(rows.map((r) => [r.key, r.updated_at]));
+    },
+
+    saveSetting<K extends SettingsKey>(key: K, value: Settings[K], now = new Date().toISOString()) {
+      db.prepare(
+        `INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+      ).run(key, JSON.stringify(value), now);
     },
 
     setAvailability(productId: string, available: boolean) {

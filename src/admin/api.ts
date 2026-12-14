@@ -46,7 +46,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(
       body.message ?? `Request failed (${res.status})`,
       res.status,
-      body.errors && !Array.isArray(body.errors) ? (body.errors as Record<string, string>) : undefined,
+      Array.isArray(body.errors)
+        ? Object.fromEntries((body.errors as string[]).map((e, i) => [String(i), e]))
+        : body.errors
+          ? (body.errors as Record<string, string>)
+          : undefined,
     );
   return body as T;
 }

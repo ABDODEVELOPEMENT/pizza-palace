@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Info, XCircle } from 'lucide-react';
-import { LOCATIONS, BRAND } from '@/data/site';
+import { useSettings } from '@/context/SettingsContext';
+import { telHref } from '@/lib/settings';
 import { fetchOrderStatus, loadLastOrder, type PublicOrderStatus } from '@/lib/orderService';
 import { STATUS_LABEL, statusSteps } from '@/lib/orderStatus';
 import { cn, formatPrice } from '@/lib/format';
@@ -43,6 +44,8 @@ function useLiveStatus(id: string | undefined, enabled: boolean) {
 export default function OrderConfirmation() {
   const { id } = useParams();
   const order = loadLastOrder();
+  const settings = useSettings();
+  const call = <a href={telHref(settings.contact.phone)}>{settings.contact.phone}</a>;
   const live = useLiveStatus(id, order?.mode === 'live');
   useSeo('Order status');
 
@@ -52,7 +55,7 @@ export default function OrderConfirmation() {
         <h2>We can&apos;t find that order.</h2>
         <p>
           Order details are only kept in this browser tab. If you placed an order, call{' '}
-          <a href={BRAND.phoneHref}>{BRAND.phone}</a> and we&apos;ll check for you.
+          {call} and we&apos;ll check for you.
         </p>
         <Link to="/menu" className="btn btn--dark">
           Back to the menu
@@ -62,7 +65,8 @@ export default function OrderConfirmation() {
   }
 
   const p = order.payload;
-  const store = LOCATIONS.find((l) => l.id === p.storeId);
+  const store = settings.branch(p.storeId);
+  const zoneName = p.address ? settings.zone(p.address.zoneId)?.name : undefined;
   const demo = order.mode === 'demo';
   const total = order.serverTotal ?? p.clientTotals.total;
   const steps = statusSteps(p.fulfilment);
@@ -94,7 +98,7 @@ export default function OrderConfirmation() {
           <Info size={18} aria-hidden />
           <span>
             Nothing was sent to a kitchen and nothing was charged — online ordering isn&apos;t connected yet. To order
-            these pizzas for real, call <a href={BRAND.phoneHref}>{BRAND.phone}</a>.
+            these pizzas for real, call {call}.
           </span>
         </div>
       ) : cancelled ? (
@@ -102,7 +106,7 @@ export default function OrderConfirmation() {
           <XCircle size={18} aria-hidden />
           <span>
             The restaurant cancelled this order. Nothing was charged. Questions? Call{' '}
-            <a href={BRAND.phoneHref}>{BRAND.phone}</a>.
+            {call}.
           </span>
         </div>
       ) : (
@@ -135,7 +139,7 @@ export default function OrderConfirmation() {
           <dt>{p.fulfilment === 'delivery' ? 'Delivering to' : 'Pickup at'}</dt>
           <dd>
             {p.fulfilment === 'delivery' && p.address
-              ? `${p.address.street}${p.address.apt ? `, ${p.address.apt}` : ''}, ${p.address.zip}`
+              ? `${p.address.street}${p.address.apt ? `, ${p.address.apt}` : ''}${zoneName ? `, ${zoneName}` : ''}`
               : `${store?.street}, ${store?.city}`}
           </dd>
         </div>

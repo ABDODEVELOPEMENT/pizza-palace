@@ -103,7 +103,7 @@ const niceMax = (v: number) => {
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const axisMoney = (cents: number) => {
   const d = cents / 100;
-  return d >= 10000 ? `$${Math.round(d / 1000)}K` : `$${d.toLocaleString('en-US')}`;
+  return d >= 10000 ? `${Math.round(d / 1000)}K DH` : `${d.toLocaleString('en-US')} DH`;
 };
 
 /**
