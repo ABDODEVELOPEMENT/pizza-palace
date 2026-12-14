@@ -173,5 +173,10 @@
     "source": "template images/Portrait chaleureux au café italien.png",
     "width": 256,
     "height": 256
+  },
+  "store-corner-dusk": {
+    "source": "template images/Pizzeria chaleureuse au crépuscule.png",
+    "width": 1536,
+    "height": 1024
   }
 }

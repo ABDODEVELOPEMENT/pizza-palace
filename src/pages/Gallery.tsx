@@ -27,6 +27,7 @@ const ITEMS: { key: MediaKey; caption: string; group: Exclude<Filter, 'all'>; sh
   { key: 'pizza-chef-cheese', caption: 'Topped by hand', group: 'kitchen', shape: 'wide' },
   { key: 'restaurant-feast', caption: 'Something for everyone', group: 'table', shape: 'square' },
   { key: 'pizza-delivery-door', caption: 'At your door', group: 'table', shape: 'square' },
+  { key: 'store-corner-dusk', caption: 'Evening on the corner', group: 'table', shape: 'wide' },
 ];
 
 const FILTERS: { id: Filter; label: string }[] = [

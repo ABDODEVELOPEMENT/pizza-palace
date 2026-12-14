@@ -190,6 +190,12 @@ export const MEDIA = {
     height: 1024,
     focus: '45% 55%',
   },
+  'store-corner-dusk': {
+    alt: 'A red-brick corner pizzeria at sunset, a pizzaiolo at the wood-fired oven behind the windows',
+    width: 1536,
+    height: 1024,
+    focus: '40% 55%',
+  },
   'service-online': {
     alt: 'Ordering pizza online on a laptop and a phone at a restaurant table',
     width: 1536,
